@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Electromechanical Clock</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+      }
+    </script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      body { margin: 0; }
+      .glow-active {
+        box-shadow: 0 0 6px 2px rgba(255, 140, 0, 0.6), 0 0 12px 4px rgba(255, 140, 0, 0.3);
+      }
+      .glow-active-strong {
+        box-shadow: 0 0 8px 3px rgba(255, 140, 0, 0.8), 0 0 20px 6px rgba(255, 140, 0, 0.4);
+      }
+    </style>
+  </head>
+  <body class="min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-8 font-sans relative overflow-hidden bg-[#0a0a0a]">
+    <div id="root" class="flex flex-col items-center justify-center gap-6 md:gap-10 relative z-10 w-full max-w-5xl"></div>
+
+    <script type="text/babel">
+      const { useCallback, useEffect, useState, memo, useRef } = React;
+
+      function glyphBitmap(ch, cols, rows) {
+        const glyphs = {
+          "0": [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+          "1": [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+          "2": [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+          "3": [0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110],
+          "4": [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+          "5": [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+          "6": [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+          "7": [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+          "8": [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+          "9": [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+          ":": [0b00000, 0b00100, 0b00000, 0b00000, 0b00000, 0b00100, 0b00000],
+          " ": [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000],
+          "A": [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+          "B": [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
+          "C": [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
+          "D": [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
+          "E": [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+          "F": [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
+          "G": [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
+          "H": [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+          "I": [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+          "J": [0b00011, 0b00001, 0b00001, 0b00001, 0b10001, 0b10001, 0b01110],
+          "K": [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
+          "L": [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+          "M": [0b10001, 0b11011, 0b10101, 0b10001, 0b10001, 0b10001, 0b10001],
+          "N": [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+          "O": [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+          "P": [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+          "Q": [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b01110, 0b00001],
+          "R": [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
+          "S": [0b01110, 0b10001, 0b10000, 0b01110, 0b00001, 0b10001, 0b01110],
+          "T": [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+          "U": [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+          "V": [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
+          "W": [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
+          "X": [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
+          "Y": [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
+          "Z": [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
+        };
+
+        const grid = Array.from({ length: rows }, () => Array(cols).fill(false));
+        const chars = ch.toUpperCase().split("");
+        const gw = 5;
+        const gh = 7;
+        const totalW = chars.length * (gw + 1) - 1;
+
+        let ox = Math.max(0, Math.floor((cols - totalW) / 2));
+        const oy = Math.max(0, Math.floor((rows - gh) / 2));
+
+        for (const c of chars) {
+          const rowsBits = glyphs[c] || glyphs[" "];
+          for (let y = 0; y < gh; y++) {
+            for (let x = 0; x < gw; x++) {
+              if (oy + y < rows && ox + x < cols) {
+                grid[oy + y][ox + x] = !!(rowsBits[y] & (1 << (gw - 1 - x)));
+              }
+            }
+          }
+          ox += gw + 1;
+        }
+        return grid;
+      }
+
+      function imageBitmap(src, cols, rows, threshold) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const size = Math.min(img.width, img.height);
+            const sx = (img.width - size) / 2;
+            const sy = (img.height - size) / 2;
+
+            const canvas = document.createElement("canvas");
+            canvas.width = cols;
+            canvas.height = rows;
+            const ctx = canvas.getContext("2d");
+            ctx.filter = "contrast(1.6) brightness(1.1) blur(1px)";
+            ctx.drawImage(img, sx, sy, size, size, 0, 0, cols, rows);
+            ctx.filter = "none";
+            const data = ctx.getImageData(0, 0, cols, rows).data;
+
+            const gray = new Float32Array(cols * rows);
+            for (let i = 0; i < gray.length; i++) {
+              const j = i * 4;
+              gray[i] = 0.299 * data[j] + 0.587 * data[j + 1] + 0.114 * data[j + 2];
+            }
+
+            const stretched = new Float32Array(gray.length);
+            let min = 255;
+            let max = 0;
+            for (let i = 0; i < gray.length; i++) {
+              if (gray[i] < min) min = gray[i];
+              if (gray[i] > max) max = gray[i];
+            }
+            const range = max - min || 1;
+            for (let i = 0; i < gray.length; i++) {
+              stretched[i] = ((gray[i] - min) / range) * 255;
+            }
+
+            const contrast = 1.5;
+            const brightness = -30;
+            const adjusted = new Float32Array(stretched.length);
+            for (let i = 0; i < stretched.length; i++) {
+              adjusted[i] = Math.max(0, Math.min(255, (stretched[i] - 128) * contrast + 128 + brightness));
+            }
+
+            const dithered = new Float32Array(adjusted);
+            for (let y = 0; y < rows; y++) {
+              for (let x = 0; x < cols; x++) {
+                const idx = y * cols + x;
+                const old = dithered[idx];
+                const newVal = old < threshold ? 0 : 255;
+                dithered[idx] = newVal;
+                const err = old - newVal;
+
+                if (x + 1 < cols) dithered[idx + 1] += err * 7 / 16;
+                if (y + 1 < rows) {
+                  if (x - 1 >= 0) dithered[idx + cols - 1] += err * 3 / 16;
+                  dithered[idx + cols] += err * 5 / 16;
+                  if (x + 1 < cols) dithered[idx + cols + 1] += err * 1 / 16;
+                }
+              }
+            }
+
+            const grid = Array.from({ length: rows }, (_, y) =>
+              Array.from({ length: cols }, (_, x) => dithered[y * cols + x] > 127)
+            );
+            resolve(grid);
+          };
+          img.src = src;
+        });
+      }
+
+      const Dot = memo(({ on }) => {
+        return (
+          <div
+            className={`relative w-full aspect-square rounded-full transition-all duration-300 ${
+              on
+                ? "bg-[#ff8c00]"
+                : "bg-[#2a2a2a]"
+            }`}
+            style={
+              on
+                ? {
+                    boxShadow:
+                      "0 0 4px 1px rgba(255,140,0,0.9), 0 0 10px 3px rgba(255,140,0,0.5), 0 0 20px 6px rgba(255,140,0,0.25)",
+                  }
+                : undefined
+            }
+          />
+        );
+      });
+      Dot.displayName = "Dot";
+
+      function FlipDiskMatrix() {
+        const cols = 60;
+        const rows = 60;
+        const [mode, setMode] = useState("time");
+        const [text, setText] = useState("FLIP");
+        const [bits, setBits] = useState(() =>
+          Array.from({ length: rows }, () => Array(cols).fill(false))
+        );
+        const [imageSrc, setImageSrc] = useState(null);
+        const [threshold, setThreshold] = useState(100);
+        const fileRef = useRef(null);
+
+        const computeTarget = useCallback(
+          async (t) => {
+            if (mode === "text" || mode === "time") {
+              const display =
+                mode === "time"
+                  ? new Date().toLocaleTimeString("en-GB", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                    })
+                  : text;
+              return glyphBitmap(display, cols, rows);
+            }
+            if (mode === "image" && imageSrc) {
+              return await imageBitmap(imageSrc, cols, rows, threshold);
+            }
+            if (mode === "wave") {
+              return Array.from({ length: rows }, (_, y) =>
+                Array.from({ length: cols }, (_, x) => {
+                  const v = Math.sin(x * 0.2 + t * 3) * Math.cos(y * 0.3 + t * 2);
+                  return v > 0.2;
+                })
+              );
+            }
+            return Array.from({ length: rows }, () =>
+              Array.from({ length: cols }, () => Math.random() > 0.6)
+            );
+          },
+          [mode, text, cols, rows, imageSrc, threshold]
+        );
+
+        useEffect(() => {
+          let raf = 0;
+          let last = 0;
+
+          const getInterval = () => {
+            if (mode === "wave") return 150;
+            if (mode === "noise") return 250;
+            if (mode === "image") return 100;
+            return 1000;
+          };
+
+          const loop = async (now) => {
+            if (now - last > getInterval()) {
+              last = now;
+              const t = now / 1000;
+              const next = await computeTarget(t);
+
+              setBits((prev) => {
+                let changed = false;
+                const newBits = prev.map((row, y) =>
+                  row.map((cell, x) => {
+                    if (cell !== next[y][x]) changed = true;
+                    return next[y][x];
+                  })
+                );
+                return changed ? newBits : prev;
+              });
+            }
+            raf = requestAnimationFrame(loop);
+          };
+          raf = requestAnimationFrame(loop);
+          return () => cancelAnimationFrame(raf);
+        }, [computeTarget, mode]);
+
+        const onFileChange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => setImageSrc(ev.target.result);
+          reader.readAsDataURL(file);
+        };
+
+        return (
+          <div className="flex flex-col items-center gap-6 w-full">
+            <div className="flex items-center gap-1.5 p-1 bg-[#1a1a1a] rounded-xl border border-[#333333]">
+              {["time", "text", "wave", "noise", "image"].map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`px-5 py-2 text-xs font-mono uppercase rounded-lg transition-all ${
+                    mode === m
+                      ? "bg-[#ff8c00] text-black font-bold glow-active-strong"
+                      : "text-[#666666] hover:text-[#999999]"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            {mode === "text" && (
+              <div className="flex flex-col items-center gap-1.5">
+                <input
+                  type="text"
+                  value={text}
+                  maxLength={4}
+                  onChange={(e) => {
+                    const filtered = e.target.value.toUpperCase().replace(/[^A-Z0-9: ]/g, "");
+                    setText(filtered);
+                  }}
+                  placeholder="TYPE (MAX 4)"
+                  className="px-4 py-2 text-sm font-mono uppercase bg-[#111111] border-2 border-[#ff8c00] rounded-lg text-center tracking-[0.3em] text-[#ff8c00] shadow-[0_0_8px_rgba(255,140,0,0.4)] focus:outline-none focus:ring-2 focus:ring-[#ff8c00] focus:shadow-[0_0_12px_rgba(255,140,0,0.6)]"
+                />
+                <span className="text-[10px] font-mono text-[#666666] tracking-wider">
+                  ONLY A-Z, 0-9, COLON & SPACE (MAX 4)
+                </span>
+              </div>
+            )}
+
+            {mode === "image" && (
+              <div className="flex flex-col items-center gap-3">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={onFileChange}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => fileRef.current.click()}
+                  className="px-4 py-2 text-xs font-mono uppercase bg-[#111111] border-2 border-[#ff8c00] rounded-lg text-[#ff8c00] shadow-[0_0_8px_rgba(255,140,0,0.4)] hover:shadow-[0_0_12px_rgba(255,140,0,0.6)] transition-all"
+                >
+                  LOAD IMAGE
+                </button>
+                <div className="flex flex-col items-center gap-1">
+                  <label className="text-[10px] font-mono text-[#666666] tracking-wider">
+                    THRESHOLD: {threshold}
+                  </label>
+                  <input
+                    type="range"
+                    min="20"
+                    max="220"
+                    value={threshold}
+                    onChange={(e) => setThreshold(Number(e.target.value))}
+                    className="w-48 accent-[#ff8c00]"
+                  />
+                </div>
+                <span className="text-[10px] font-mono text-[#666666] tracking-wider">
+                  SELECT AN IMAGE TO RENDER AS MATRIX
+                </span>
+              </div>
+            )}
+
+            <div className="relative w-full max-w-[500px] aspect-square p-1 md:p-2 rounded-[20px] bg-[#1a1a1a] border border-[#333333] shadow-[inset_0_2px_12px_rgba(0,0,0,0.8)]">
+              <div
+                className="grid w-full h-full"
+                style={{
+                  gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+                  gap: "min(0.2vw, 1px)",
+                }}
+              >
+                {bits.map((row, y) =>
+                  row.map((on, x) => (
+                    <Dot key={`${x}-${y}`} on={on} />
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function App() {
+        return (
+          <>
+            <header className="flex flex-col items-center gap-2 text-center mb-4">
+              <h1 className="text-3xl md:text-4xl font-light tracking-tight text-white">
+                Electromechanical Clock
+              </h1>
+            </header>
+
+            <div className="w-full flex justify-center">
+              <FlipDiskMatrix />
+            </div>
+          </>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
